@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from sklearn.discriminant_analysis import StandardScaler
+from sklearn.preprocessing import StandardScaler
 import random
 from sklearn.metrics import r2_score
 
@@ -104,7 +104,7 @@ def SGD(w1, w2, w3, b, epochs, learning_rate, X, Y):
     r2 = [] # Stores R^2 values
 
     for i in range(epochs):
-        rand_sample_index = random.sample(range(len(Y)), k=3) # Randomly sample 3 sample indexes from the dataset
+        rand_sample_index = random.sample(range(len(Y)), k=30) # Randomly sample 30 sample indexes from the dataset, note that decreasing makes the R^2 worse (more neg values).
         sample_X = X[rand_sample_index, :] # Extract the X samples
         sample_Y = Y.iloc[rand_sample_index] # Extract the Y samples
 
