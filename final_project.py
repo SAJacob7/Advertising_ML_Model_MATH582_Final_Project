@@ -175,6 +175,12 @@ def plot_prediction_equations_tv(advertise, gd_weights, sgd_weights, scaler):
     plt.legend()
     plt.show()
 
+def convergence_epoch(loss_list, threshold):
+    for i, value in enumerate(loss_list):
+        if value < threshold:
+            return i
+    return None
+
 
 def main():
     '''
@@ -219,5 +225,11 @@ def main():
     plt.tight_layout()
     plt.show()
     plot_prediction_equations_tv(advertise, gd_weights, sgd_weights, scaler)
+
+    gd_conv = convergence_epoch(gd_loss, 4.0)
+    sgd_conv = convergence_epoch(sgd_loss, 4.0)
+
+    print("GD reaches MSE < 4.0 at epoch:", gd_conv)
+    print("SGD reaches MSE < 4.0 at epoch:", sgd_conv)
 
 main() # Initalize program
