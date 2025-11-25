@@ -77,24 +77,7 @@ def GD(w1, w2, w3, b, epochs, learning_rate, X, Y):
     print(f"R^2: {r2_score(Y, final_pred)}")
     print(f"Model: y_pred = {w1:.2f}log(1 + X1) + {w2:.2f}sqrt(X2) + {w3:.2f}(X3)^2 + {b:.2f}")
     
-    # Plot the R^2 vs. Epochs
-    plt.figure(figsize=(12,5))
-    plt.subplot(1,2,1)
-    plt.plot(range(1,epochs+1), r2, marker='o', color='blue')
-    plt.title('Epochs vs R^2')
-    plt.xlabel('Epochs')
-    plt.ylabel('R^2')
-    
-    # Plot the MSE vs. Epochs
-    plt.subplot(1,2,2)
-    plt.plot(range(1,epochs+1), loss, marker='o', color='red')
-    plt.title('Epochs vs MSE')
-    plt.xlabel('Epochs')
-    plt.ylabel('MSE')
-    plt.tight_layout()
-    plt.show()
-    
-    return w1, w2, w3, b
+    return w1, w2, w3, b, loss, r2
 
 def SGD(w1, w2, w3, b, epochs, learning_rate, X, Y):
     '''
@@ -104,7 +87,7 @@ def SGD(w1, w2, w3, b, epochs, learning_rate, X, Y):
     r2 = [] # Stores R^2 values
 
     for i in range(epochs):
-        rand_sample_index = random.sample(range(len(Y)), k=30) # Randomly sample 30 sample indexes from the dataset, note that decreasing makes the R^2 worse (more neg values).
+        rand_sample_index = random.sample(range(len(Y)), k=3) # Randomly sample 30 sample indexes from the dataset, note that decreasing makes the R^2 worse (more neg values).
         sample_X = X[rand_sample_index, :] # Extract the X samples
         sample_Y = Y.iloc[rand_sample_index] # Extract the Y samples
 
@@ -130,25 +113,8 @@ def SGD(w1, w2, w3, b, epochs, learning_rate, X, Y):
     print(f"MSE Loss: {mse:.2f}")
     print(f"R^2: {r2_score(sample_Y, final_pred)}")
     print(f"Model: y_pred = {w1:.2f}log(1 + X1) + {w2:.2f}sqrt(X2) + {w3:.2f}(X3)^2 + {b:.2f}")
-    
-    # Plot the R^2 vs. Epochs
-    plt.figure(figsize=(12,5))
-    plt.subplot(1,2,1)
-    plt.plot(range(1,epochs+1), r2, marker='o', color='blue')
-    plt.title('Epochs vs R^2')
-    plt.xlabel('Epochs')
-    plt.ylabel('R^2')
-    
-    # Plot the MSE vs. Epochs
-    plt.subplot(1,2,2)
-    plt.plot(range(1,epochs+1), loss, marker='o', color='red')
-    plt.title('Epochs vs MSE')
-    plt.xlabel('Epochs')
-    plt.ylabel('MSE')
-    plt.tight_layout()
-    plt.show()
 
-    return w1, w2, w3, b
+    return w1, w2, w3, b, loss, r2
 
 def test(w1, w2, w3, b, X, Y):
     '''
@@ -162,6 +128,54 @@ def test(w1, w2, w3, b, X, Y):
     print(f"MSE Loss: {mse:.2f}")
     print(f"Accuracy: {r2_score(Y, prediction_val)}")
 
+
+def plot_prediction_equations_tv(advertise, gd_weights, sgd_weights, scaler):
+    '''
+    Plot GD and SGD prediction equations as curves vs actual TV samples.
+    '''
+    # Extract features
+    X1 = advertise["TV"].clip(lower=0)
+    X2 = advertise["Radio"].clip(lower=0)
+    X3 = advertise["Newspaper"].clip(lower=0)
+
+    # Define TV range for smooth curve
+    tv_range = np.linspace(X1.min(), X1.max(), 200)
+
+    # Fix Radio and Newspaper at their mean values
+    radio_mean = X2.mean()
+    newspaper_mean = X3.mean()
+
+    # Build transformed features for curve
+    X_curve = pd.DataFrame({
+        "log_TV": np.log1p(tv_range),
+        "sqrt_Radio": np.sqrt(radio_mean) * np.ones_like(tv_range),
+        "square_Newspaper": (newspaper_mean ** 2) * np.ones_like(tv_range)
+    })
+
+    # Scale using the same scaler
+    X_curve_scaled = scaler.transform(X_curve)
+
+    # Predictions using GD weights
+    gd_w1, gd_w2, gd_w3, gd_b = gd_weights
+    gd_curve_pred = prediction(gd_w1, gd_w2, gd_w3, gd_b, X_curve_scaled)
+
+    # Predictions using SGD weights
+    sgd_w1, sgd_w2, sgd_w3, sgd_b = sgd_weights
+    sgd_curve_pred = prediction(sgd_w1, sgd_w2, sgd_w3, sgd_b, X_curve_scaled)
+
+    # Plot actual samples and prediction curves
+    plt.figure(figsize=(10,6))
+    plt.scatter(X1, advertise["Sales"], color="black", alpha=0.5, label="Actual Sales")
+    plt.plot(tv_range, gd_curve_pred, color="blue", linewidth=2, label="GD Prediction Curve")
+    plt.plot(tv_range, sgd_curve_pred, color="red", linewidth=2, label="SGD Prediction Curve")
+
+    plt.title("TV vs Sales with GD and SGD Prediction Equations")
+    plt.xlabel("TV Advertising Spend")
+    plt.ylabel("Sales")
+    plt.legend()
+    plt.show()
+
+
 def main():
     '''
     Main function that initalizes the program.
@@ -173,12 +187,37 @@ def main():
 
     # Train and test model using GD
     print("----- Gradient Descent Algorithm -----")
-    gd_final_w1, gd_final_w2, gd_final_w3, gd_final_b = GD(w1, w2, w3, b, epochs, learning_rate, X_Fold1, y_Fold1)
+    gd_final_w1, gd_final_w2, gd_final_w3, gd_final_b, gd_loss, gd_r2 = GD(w1, w2, w3, b, epochs, learning_rate, X_Fold1, y_Fold1)
     test(gd_final_w1, gd_final_w2, gd_final_w3, gd_final_b, X_Fold2, y_Fold2)
-
+    gd_weights = (gd_final_w1, gd_final_w2, gd_final_w3, gd_final_b) 
     # Train and test model using SDG
     print("\n----- Stochastic Gradient Descent Algorithm -----")
-    sgd_final_w1, sgd_final_w2, sgd_final_w3, sgd_final_b = SGD(w1, w2, w3, b, epochs, learning_rate, X_Fold1, y_Fold1)
+    sgd_final_w1, sgd_final_w2, sgd_final_w3, sgd_final_b, sgd_loss, sgd_r2 = SGD(w1, w2, w3, b, epochs, learning_rate, X_Fold1, y_Fold1)
     test(sgd_final_w1, sgd_final_w2, sgd_final_w3, sgd_final_b, X_Fold2, y_Fold2)
-    
+    sgd_weights = (sgd_final_w1, sgd_final_w2, sgd_final_w3, sgd_final_b)
+    # Plot comparison
+    plt.figure(figsize=(12,5))
+
+    # R^2 comparison
+    plt.subplot(1,2,1)
+    plt.plot(range(1,epochs+1), sgd_r2, label="SGD", color="green")
+    plt.plot(range(1,epochs+1), gd_r2, label="GD", color="blue")
+    plt.title("Epochs vs R^2")
+    plt.xlabel("Epochs")
+    plt.ylabel("R^2")
+    plt.legend()
+
+    # MSE comparison
+    plt.subplot(1,2,2)
+    plt.plot(range(1,epochs+1), sgd_loss, label="SGD", color="orange")
+    plt.plot(range(1,epochs+1), gd_loss, label="GD", color="red")
+    plt.title("Epochs vs MSE")
+    plt.xlabel("Epochs")
+    plt.ylabel("MSE")
+    plt.legend()
+
+    plt.tight_layout()
+    plt.show()
+    plot_prediction_equations_tv(advertise, gd_weights, sgd_weights, scaler)
+
 main() # Initalize program
