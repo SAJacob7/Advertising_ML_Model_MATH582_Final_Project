@@ -125,8 +125,8 @@ def test(w1, w2, w3, b, X, Y):
 
     # Prints the test metrics
     print("\nTesting ...")
-    print(f"MSE Loss: {mse:.2f}")
-    print(f"Accuracy: {r2_score(Y, prediction_val)}")
+    print(f"Final MSE Loss: {mse:.2f}")
+    print(f"Final R^2: {r2_score(Y, prediction_val)}")
 
 
 def plot_prediction_equations_tv(advertise, gd_weights, sgd_weights, scaler):
